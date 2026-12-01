@@ -11,13 +11,35 @@ use App\Models\User;
 use App\Notifications\NewArticleNotification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Cache;
 
 class ArticleController extends Controller
 {
     public function index()
     {
         $this->authorize('viewAny', Article::class);
-        $articles = Article::latest()->paginate(5);
+
+        $page = request('page', 1);
+        $perPage = 5;
+
+        // Кэшируем ТОЛЬКО массивы (без объектов и пагинаторов)
+        $articlesData = Cache::remember('articles_page_' . $page, 3600, function () use ($perPage) {
+            // Берем статьи и превращаем в массив
+            return Article::latest()->paginate($perPage)->toArray();
+        });
+
+        // Восстанавливаем модели из массива
+        $articlesCollection = Article::hydrate($articlesData['data']);
+
+        // Собираем пагинатор заново из полученных данных
+        $articles = new \Illuminate\Pagination\LengthAwarePaginator(
+            $articlesCollection,
+            $articlesData['total'],
+            $perPage,
+            $page,
+            ['path' => request()->url(), 'query' => request()->query()]
+        );
+
         return view('articles.index', ['articles' => $articles]);
     }
 
@@ -60,13 +82,52 @@ class ArticleController extends Controller
             // -----------------
         }
 
+        for ($i = 1; $i <= 10; $i++) {
+            Cache::forget('articles_page_' . $i);
+        }
+
         return redirect(route('article.index'));
     }
 
     public function show(Article $article)
     {
         $this->authorize('view', $article);
-        return view('articles/show', ['article' => $article]);
+
+        // Кэшируем данные навсегда (массивы, а не объекты)
+        $cachedData = Cache::rememberForever('article_' . $article->id, function () use ($article) {
+            // Загружаем статью с одобренными комментариями
+            $article->load([
+                'comments' => function ($query) {
+                    $query->where('is_approved', true)->latest();
+                }
+            ]);
+
+            // Возвращаем статью вместе с комментариями в виде массива
+            return [
+                'article' => $article->toArray(),
+                'comments' => $article->comments->toArray(),
+            ];
+        });
+
+        // Восстанавливаем модель статьи из массива
+        $cachedArticle = new Article();
+        $cachedArticle->id = $cachedData['article']['id'];
+        $cachedArticle->datePublic = $cachedData['article']['datePublic'];
+        $cachedArticle->title = $cachedData['article']['title'];
+        $cachedArticle->desc = $cachedData['article']['desc'];
+        $cachedArticle->created_at = $cachedData['article']['created_at'];
+        $cachedArticle->updated_at = $cachedData['article']['updated_at'];
+
+        // Восстанавливаем комментарии
+        $commentsCollection = collect();
+        foreach ($cachedData['comments'] as $commentData) {
+            $commentsCollection->push(new \App\Models\Comment($commentData));
+        }
+
+        // Привязываем восстановленные комментарии к статье
+        $cachedArticle->setRelation('comments', $commentsCollection);
+
+        return view('articles/show', ['article' => $cachedArticle]);
     }
 
     public function edit(Article $article)
@@ -90,6 +151,8 @@ class ArticleController extends Controller
         $article->desc = $request->desc;
         $article->save();
 
+        Cache::flush(); // <--- ОЧИЩАЕМ ВЕСЬ КЭШ
+
         return redirect(route('article.show', ['article' => $article->id]));
     }
 
@@ -97,6 +160,9 @@ class ArticleController extends Controller
     {
         $this->authorize('delete', $article);
         $article->delete();
+
+        Cache::flush(); // <--- ОЧИЩАЕМ ВЕСЬ КЭШ
+
         return redirect()->route('article.index');
     }
 

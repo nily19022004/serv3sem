@@ -7,6 +7,7 @@ use App\Models\Comment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Cache;
 
 class CommentController extends Controller
 {
@@ -42,6 +43,8 @@ class CommentController extends Controller
             'is_approved' => false,
         ]);
 
+        Cache::flush(); 
+
         return redirect()
             ->route('article.show', $request->article_id)
             ->with('status', 'Комментарий отправлен на модерацию.');
@@ -72,6 +75,8 @@ class CommentController extends Controller
         $comment->body = $request->body;
         $comment->save();
 
+        Cache::flush(); 
+
         return redirect()->route('article.show', $comment->article_id);
     }
 
@@ -81,6 +86,8 @@ class CommentController extends Controller
 
         $articleId = $comment->article_id;
         $comment->delete();
+
+        Cache::flush(); 
 
         return redirect()->route('article.show', $articleId);
     }
@@ -99,6 +106,19 @@ class CommentController extends Controller
 
         $comment->is_approved = true;
         $comment->save();
+
+        Cache::flush(); 
+
+        return redirect()->route('comment.pending');
+    }
+
+    public function reject(Comment $comment)
+    {
+        Gate::authorize('moderateComments');
+
+        $comment->delete();
+
+        Cache::flush(); 
 
         return redirect()->route('comment.pending');
     }
