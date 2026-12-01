@@ -36,18 +36,23 @@ class CommentController extends Controller
             'article_id' => 'required|exists:articles,id',
         ]);
 
+        // Комментарии модератора публикуются сразу
+        $isModerator = Auth::user()->role_id == 1;
+
         Comment::create([
             'body' => $request->body,
             'article_id' => $request->article_id,
             'user_id' => Auth::id(),
-            'is_approved' => false,
+            'is_approved' => $isModerator,
         ]);
 
-        Cache::flush(); 
+        Cache::flush();
 
         return redirect()
             ->route('article.show', $request->article_id)
-            ->with('status', 'Комментарий отправлен на модерацию.');
+            ->with('status', $isModerator
+                ? 'Комментарий опубликован.'
+                : 'Комментарий отправлен на модерацию.');
     }
 
     public function show(Comment $comment)
@@ -75,7 +80,7 @@ class CommentController extends Controller
         $comment->body = $request->body;
         $comment->save();
 
-        Cache::flush(); 
+        Cache::flush();
 
         return redirect()->route('article.show', $comment->article_id);
     }
@@ -87,7 +92,7 @@ class CommentController extends Controller
         $articleId = $comment->article_id;
         $comment->delete();
 
-        Cache::flush(); 
+        Cache::flush();
 
         return redirect()->route('article.show', $articleId);
     }
@@ -107,7 +112,7 @@ class CommentController extends Controller
         $comment->is_approved = true;
         $comment->save();
 
-        Cache::flush(); 
+        Cache::flush();
 
         return redirect()->route('comment.pending');
     }
@@ -118,7 +123,7 @@ class CommentController extends Controller
 
         $comment->delete();
 
-        Cache::flush(); 
+        Cache::flush();
 
         return redirect()->route('comment.pending');
     }

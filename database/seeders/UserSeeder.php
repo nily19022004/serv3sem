@@ -15,7 +15,7 @@ class UserSeeder extends Seeder
     {
         \App\Models\User::create([
             'name'=>'moderator',
-            'email'=> 'moderator@mail.ru',
+            'email'=> 'nily_2004@mail.ru',
             'password'=> Hash::make('123456'),
             'role_id'=>1,
         ]);

@@ -6,7 +6,7 @@ use App\Http\Controllers\MainController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CommentController;
 
-Route::resource('article', ArticleController::class)->middleware('auth:sanctum');
+Route::resource('article', ArticleController::class)->middleware(['auth:sanctum', 'log.view']);
 
 // Route::group(['prefix'=> '/article', 'middleware' => 'auth'], function(){
 //     Route::get('', [ArticleController::class,'index']);
