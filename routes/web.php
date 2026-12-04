@@ -6,7 +6,6 @@ use App\Http\Controllers\MainController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CommentController;
 
-Route::resource('article', ArticleController::class)->middleware(['auth:sanctum', 'log.view']);
 
 // Route::group(['prefix'=> '/article', 'middleware' => 'auth'], function(){
 //     Route::get('', [ArticleController::class,'index']);
@@ -16,10 +15,7 @@ Route::resource('article', ArticleController::class)->middleware(['auth:sanctum'
 
 // Auth
 Route::get('/auth/create', [AuthController::class,'create']);
-Route::post('/auth/signUp', [AuthController::class,'signUp']);
 Route::get('/auth/login', [AuthController::class,'login'])->name('login');
-Route::post('/auth/signIn', [AuthController::class,'customlogin']);
-Route::get('/auth/logout', [AuthController::class,'logout']);
 
 Route::get('/comment/pending',         [CommentController::class, 'pending'])->name('comment.pending')->middleware('auth:sanctum');
 Route::post('/comment/{comment}/approve', [CommentController::class, 'approve'])->name('comment.approve')->middleware('auth:sanctum');
@@ -44,7 +40,3 @@ Route::get('/contact', function(){
     ];
     return view('main/contact', ['contact' => $contact]);
 });
-
-Route::get('/notification/{notification}', [App\Http\Controllers\ArticleController::class, 'readNotification'])
-    ->name('notification.read')
-    ->middleware('auth');
